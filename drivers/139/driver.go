@@ -624,13 +624,13 @@ func (d *Yun139) Put(ctx context.Context, dstDir model.Obj, stream model.FileStr
 	switch d.Addition.Type {
 	case MetaPersonalNew:
 		var err error
-		fullHash := stream.GetHash().GetHash(utils.SHA256)
-		if len(fullHash) != utils.SHA256.Width {
-			_, fullHash, err = streamPkg.CacheFullAndHash(stream, &up, utils.SHA256)
-			if err != nil {
-				return err
-			}
-		}
+		// fullHash := stream.GetHash().GetHash(utils.SHA256)
+		// if len(fullHash) != utils.SHA256.Width {
+		// 	_, fullHash, err = streamPkg.CacheFullAndHash(stream, &up, utils.SHA256)
+		// 	if err != nil {
+		// 		return err
+		// 	}
+		// }
 
 		size := stream.GetSize()
 		partSize := d.getPartSize(size)
