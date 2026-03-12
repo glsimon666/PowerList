@@ -388,3 +388,29 @@ type CreateBatchOprTaskResp struct {
 	} `json:"result"`
 	TaskID string `json:"taskID"`
 }
+
+// 完善group upload的新逻辑
+type GroupUploadCompleteReq struct {
+	GroupId              string `json:"groupId"`
+	AccountUserId        string `json:"accountUserld"` // 注意这里是 ld
+	ContentHash          string `json:"contentHash,omitempty"`
+	ContentHashAlgorithm string `json:"contentHashAlgorithm,omitempty"`
+	FileId               string `json:"fileId"`
+	UploadId             string `json:"uploadId"`
+}
+
+type GroupPartInfo struct {
+	PartNumber int    `json:"partNumber"`
+	PartSize   int64  `json:"partSize"`
+	UploadUrl  string `json:"uploadUrl"`
+}
+
+type GroupUploadCreateResp struct {
+	BaseResp
+	Data struct {
+		FileId      string          `json:"fileId"`
+		UploadId    string          `json:"uploadId"`
+		RapidUpload bool            `json:"rapidUpload"`
+		PartInfos   []GroupPartInfo `json:"partInfos"`
+	} `json:"data"`
+}

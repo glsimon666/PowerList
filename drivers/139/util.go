@@ -1400,3 +1400,9 @@ func (d *Yun139) getFamilyRootPath(cloudID string) (string, error) {
 	}
 	return "", fmt.Errorf("no path found in family response")
 }
+
+func (d *Yun139) groupPost(pathname string, data interface{}, resp interface{}) ([]byte, error) {
+	return d.request("https://group.yun.139.com"+pathname, http.MethodPost, func(req *resty.Request) {
+		req.SetBody(data)
+	}, resp)
+}

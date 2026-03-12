@@ -784,7 +784,98 @@ func (d *Yun139) Put(ctx context.Context, dstDir model.Obj, stream model.FileStr
 	case MetaPersonal:
 		fallthrough
 	case MetaGroup:
-		fallthrough
+		size := stream.GetSize()
+		// 1. 准备分片
+		partSize := d.getPartSize(size)
+		numParts := (size + partSize - 1) / partSize
+		if numParts == 0 {
+			numParts = 1
+		}
+
+		partInfos := make([]PartInfo, 0, numParts)
+		for i := int64(0); i < numParts; i++ {
+			if utils.IsCanceled(ctx) {
+				return ctx.Err()
+			}
+			start := i * partSize
+			byteSize := min(size-start, partSize)
+			partInfos = append(partInfos, PartInfo{
+				PartNumber: int(i + 1),
+				PartSize:   byteSize,
+			})
+		}
+
+		// 2. 创建上传任务 (不计算 Hash)
+		parentID := dstDir.GetID()
+		if parentID == d.RootFolderID || parentID == "" {
+			parentID = "0"
+		}
+
+		createData := base.Json{
+			"groupId":              d.CloudID,
+			"parentFileId":         parentID,
+			"seqNo":                random.String(32),
+			"catalogType":          0,
+			"contentHash":          "", // 不提供 Hash
+			"contentHashAlgorithm": "SHA256",
+			"contentType":          "application/octet-stream",
+			"fileRenameMode":       "auto_rename",
+			"groupType":            2,
+			"name":                 stream.GetName(),
+			"size":                 size,
+			"partInfos":            partInfos,
+		}
+
+		var createResp GroupUploadCreateResp
+		_, err := d.groupPost("/hcy/group/dynamic/file/create", createData, &createResp)
+		if err != nil {
+			return err
+		}
+
+		// 如果秒传成功直接返回
+		if createResp.Data.RapidUpload {
+			return nil
+		}
+
+		// 3. 执行分片上传
+		p := driver.NewProgress(size, up)
+		rateLimited := driver.NewLimitedUploadStream(ctx, stream)
+
+		// 格式转换：GroupPartInfo -> PersonalPartInfo 以复用 uploadPersonalParts
+		uploadParts := make([]PersonalPartInfo, len(createResp.Data.PartInfos))
+		for i, v := range createResp.Data.PartInfos {
+			uploadParts[i] = PersonalPartInfo{
+				PartNumber: v.PartNumber,
+				UploadUrl:  v.UploadUrl,
+			}
+		}
+
+		err = d.uploadPersonalParts(ctx, partInfos, uploadParts, rateLimited, p)
+		if err != nil {
+			return err
+		}
+
+		// 4. 完成上传
+		// 从上传地址解析 accountUserld
+		accountID := d.getAccount()
+		if len(uploadParts) > 0 {
+			if u, err := url.Parse(uploadParts[0].UploadUrl); err == nil {
+				if uid := u.Query().Get("u"); uid != "" {
+					accountID = uid
+				}
+			}
+		}
+
+		completeData := base.Json{
+			"groupId":              d.CloudID,
+			"accountUserld":        accountID,
+			"contentHash":          "",
+			"contentHashAlgorithm": "SHA256",
+			"fileId":               createResp.Data.FileId,
+			"uploadId":             createResp.Data.UploadId,
+		}
+		_, err = d.groupPost("/hcy/group/dynamic/file/complete", completeData, nil)
+		return err
 	case MetaFamily:
 		// 处理冲突
 		// 获取文件列表
