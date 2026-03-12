@@ -15,7 +15,6 @@ import (
 	"github.com/OpenListTeam/OpenList/v4/internal/errs"
 	"github.com/OpenListTeam/OpenList/v4/internal/model"
 	"github.com/OpenListTeam/OpenList/v4/internal/op"
-	streamPkg "github.com/OpenListTeam/OpenList/v4/internal/stream"
 	"github.com/OpenListTeam/OpenList/v4/pkg/cron"
 	"github.com/OpenListTeam/OpenList/v4/pkg/utils"
 	"github.com/OpenListTeam/OpenList/v4/pkg/utils/random"
@@ -624,6 +623,7 @@ func (d *Yun139) Put(ctx context.Context, dstDir model.Obj, stream model.FileStr
 	switch d.Addition.Type {
 	case MetaPersonalNew:
 		var err error
+		fullHash := ""
 		// fullHash := stream.GetHash().GetHash(utils.SHA256)
 		// if len(fullHash) != utils.SHA256.Width {
 		// 	_, fullHash, err = streamPkg.CacheFullAndHash(stream, &up, utils.SHA256)
